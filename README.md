@@ -72,6 +72,10 @@ Counts represent application-level RPC invocations, excluding retries internal t
 
 Select Telegram channels or folders in settings. They appear as **StreamGram — Channels** and **StreamGram — Folders** in your player, where you can browse their videos and choose what to watch.
 
+#### Forum topics as series (optional)
+
+Publish a separate series catalog per Telegram forum from your personal settings. See the [activation, Nuvio refresh and rollback guide (Spanish)](docs/FORUM_SERIES.md).
+
 #### Series Channels — Custom Series from Telegram
 
 Turn Telegram channels directly into browseable series in **StreamGram — Series Channels** with automatic season and episode parsing. This is especially useful when TMDB/Cinemeta has wrong metadata, missing localized titles, or episode-numbering mismatches with Telegram uploads (such as Turkish dramas or localized releases).

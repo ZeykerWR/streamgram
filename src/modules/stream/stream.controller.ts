@@ -1,4 +1,6 @@
+import { ForumService } from "./forum-service";
 import {
+  Optional,
   Controller,
   Get,
   Query,
@@ -64,6 +66,7 @@ export class StreamController {
     private readonly userService: UserService,
     private readonly cache: CacheService,
     private readonly instanceConfig: InstanceConfigService,
+    @Optional() private readonly forums?: ForumService,
   ) {}
 
   private getBaseUrl(userToken?: string): string {
@@ -128,6 +131,7 @@ export class StreamController {
           name: "StreamGram — Telegram Search",
           extra: [{ name: "search", isRequired: true }],
         },
+        ...(this.forums?.catalogs(req.user) ?? []),
       ],
       idPrefixes: ["tg_live_", "tg_series_", "tg_file_", "tg_folder_", "tg_channel_", "tmdb", "tt"],
       behaviorHints: {
@@ -938,7 +942,6 @@ export class StreamController {
   }
 
   private async streamVideo(peer: PlaybackPeer, messageId: string, req: Request, res: Response): Promise<void> {
-    const chatId = peer.id;
     const user = req.user;
 
     const controller = this.telegramService.createStreamSession();
@@ -1039,7 +1042,7 @@ export class StreamController {
         logger.error({
           ...(error instanceof TypeNotFoundError
             ? { errorName: "TypeNotFoundError", constructorId: error.invalidConstructorId }
-            : { err: error }), chatId, messageId,
+            : { errorName: error instanceof Error ? error.name : "Unknown" }),
         }, "Failed to stream video");
       }
       if (!res.destroyed) {

@@ -515,6 +515,60 @@ test('signed-in admins edit the account name in the original preferences form', 
   assert.equal(element('h1').textContent, 'New label');
 });
 
+test('personal forum preview is opt-in and saves exclusions independently', async () => {
+  const nodes = new Map(), writes = [];
+  const makeEl = () => ({
+    isConnected: true, children: [], addEventListener() {},
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+  });
+  const element = key => {
+    if (!nodes.has(key)) nodes.set(key, makeEl());
+    return nodes.get(key);
+  };
+  const context = vm.createContext({
+    bindSearchLanguageExample() {}, shell() {}, t: text => text, $: element, esc: String,
+    badge: () => '', installCard: () => '', button: () => '', languageOptions: () => '',
+    document: { createElement: makeEl, createTextNode: String }, dialog: makeEl,
+    clearTimeout, run: (_, work) => work(), toast() {},
+    api: async (url, options) => {
+      if (url === '/settings') return {};
+      if (url === '/folders') return { folders: [] };
+      if (url === '/series-channels/selected') return {
+        channels: [{id: '-100555', title: 'Group', forum: true}],
+        pinnedIds: ['-100555'], liveIds: [], seriesIds: [], customSeries: [],
+      };
+      assert.equal(url, '/series-channels/forum/-100555');
+      if (!options.method) return { enabled: false, topics: [] };
+      writes.push(options.body);
+      return { enabled: !!options.body.enabled, phase: 'ready', processed: 0, topics: [
+        { id: 1, title: 'General', excluded: true },
+        { id: 2, title: 'Clips', excluded: true },
+        { id: 3, title: 'Drama', excluded: false },
+      ] };
+    },
+  });
+  vm.runInContext('const settingsBackupCard = () => ""; const bindSettingsBackup = () => {};\n' + source('personal.js'), context);
+  await vm.runInContext('personal("fixture")', context);
+  element('#catalogs').open = true;
+  await element('#catalogs').ontoggle();
+  element('#channels-list').children[0].onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(element('#forum-enabled').checked, false);
+  assert.equal(writes.length, 0);
+  await element('#forum-preview').onclick();
+  const clips = element('#forum-topics').children[1].children[0];
+  assert.equal(clips.checked, false);
+  clips.checked = true;
+  clips.onchange();
+  element('#forum-name').value = 'Test row';
+  element('#forum-enabled').checked = true;
+  await element('#forum-save').onclick();
+  assert.equal(writes[1].name, 'Test row');
+  assert.deepEqual(Array.from(writes[1].excluded), [1]);
+  assert.equal(writes[1].enabled, true);
+});
+
 test('catalogs load only saved channels, search on demand and serialize automatic saves', async () => {
   const nodes = new Map(), calls = [];
   const makeEl = () => ({

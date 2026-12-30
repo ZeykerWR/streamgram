@@ -19,6 +19,7 @@ import {
   SeriesChannelIndexRepository,
 } from "./series-channel-index.repository";
 import { SeriesChannelService } from "./series-channel.service";
+import { ForumService } from "./forum-service";
 import { SeriesChannelController } from "./series-channel.controller";
 import { matchesChannelSearchQuery } from "../telegram/telegram.service";
 import { CustomSeriesEntry, InstanceProfile } from "../user/instance-profile";
@@ -370,6 +371,15 @@ describe("SeriesChannelService & JSON index", () => {
     expect(repo.getChannel("user-a", "-100555")!.lastMessageId).toBe(30);
   });
 
+  it("keeps Bleach Kai in the legacy series catalog with its existing IDs and playback", async () => {
+    telegram.getChannelById.mockResolvedValueOnce({ id: "-100555", title: "Bleach Kai" });
+    const base = "https://stream.example/user-a";
+    const { metas } = await service.getCatalog(user, base);
+    expect(metas).toMatchObject([{ id: "tg_series_-100555", name: "Bleach Kai" }]);
+    const streams = await service.getEpisodeStreams(user, "-100555", 1, 2, base);
+    expect(streams.streams[0]?.url).toBe(base + "/watch/channel/555/999/20");
+  });
+
   it("supports Stremio catalog browsing and title search without scanning messages", async () => {
     selectedByUser["user-a"] = ["-100555", "-100666"];
     const all = await service.getCatalog(user, "https://stream.example/user-a");
@@ -409,6 +419,7 @@ describe("SeriesChannelService & JSON index", () => {
       service,
       instanceConfig as any,
       new ConfigService({ server: { port: 3000 } }),
+      {} as ForumService,
     );
     const req = { user, protocol: "https", get: () => "stream.example" } as unknown as Request;
 
@@ -657,6 +668,7 @@ describe("SeriesChannelService & JSON index", () => {
       service,
       instanceConfig as any,
       new ConfigService({ server: { port: 3000 } }),
+      {} as ForumService,
     );
     const req = { user, protocol: "https", get: () => "stream.example" } as unknown as Request;
     const streamsRes = await controller.streams(req, `${gomorrahSeriesId}%3A2%3A1`);

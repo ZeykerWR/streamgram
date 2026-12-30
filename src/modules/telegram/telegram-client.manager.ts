@@ -149,7 +149,6 @@ export class TelegramClientManager implements OnApplicationShutdown, OnModuleIni
       // Re-authenticate: session has been renewed.
       if (existing.sessionString !== session) {
         logger.info(
-          { userToken },
           "Session string changed – replacing Telegram client",
         );
         await this.removeClient(userToken);
@@ -159,7 +158,7 @@ export class TelegramClientManager implements OnApplicationShutdown, OnModuleIni
           if (!this.failedClients.has(existing.client) && existing.client.connected) return existing.client;
         } catch (error) {
           logger.warn(
-            { userToken, error },
+            { errorName: error instanceof Error ? error.name : "Unknown" },
             "Existing Telegram client is unavailable – replacing",
           );
         }
@@ -190,7 +189,7 @@ export class TelegramClientManager implements OnApplicationShutdown, OnModuleIni
         }
         this.clients.set(userToken, { client, sessionString: session, lastUsed: new Date() });
         logger.info(
-          { userToken, totalClients: this.clients.size },
+          { totalClients: this.clients.size },
           "Initialized new Telegram client for user",
         );
         return client;
@@ -238,12 +237,12 @@ export class TelegramClientManager implements OnApplicationShutdown, OnModuleIni
     this.retiring.set(userToken, disposal.catch(() => undefined));
     try {
       await disposal;
-    } catch (error) {
-      logger.warn({ error, userToken }, "Failed to disconnect Telegram client");
+    } catch {
+      logger.warn("Failed to disconnect Telegram client");
     } finally {
       this.retiring.delete(userToken);
     }
-    logger.info({ userToken }, "Removed Telegram client");
+    logger.info("Removed Telegram client");
   }
 
   /** Keep this exact client alive until an operation ends, including backpressure/waits. */
@@ -438,7 +437,7 @@ export class TelegramClientManager implements OnApplicationShutdown, OnModuleIni
       }
       return client;
     } catch (error) {
-      logger.error({ error }, "Failed to initialize Telegram client");
+      logger.error("Failed to initialize Telegram client");
       try {
         await client.disconnect();
         await client.destroy();

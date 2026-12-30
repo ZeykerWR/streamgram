@@ -2036,7 +2036,7 @@ export class TelegramNestService {
       } catch (error) {
         release();
         if (!(error instanceof TypeNotFoundError) || attempt === 1 || signal.aborted) throw error;
-        logger.warn({ chatId, messageId, constructorId: error.invalidConstructorId },
+        logger.warn({ constructorId: error.invalidConstructorId },
           "Retrying playback preparation after Telegram decoding failure");
       }
     }
@@ -2059,7 +2059,7 @@ export class TelegramNestService {
       // Preserve the type for bounded recovery, without logging raw response bytes.
       if (error instanceof TypeNotFoundError) throw error;
       logger.error(
-        { chatId, messageId, error },
+        { errorName: error instanceof Error ? error.name : "Unknown" },
         "Failed to fetch message from Telegram",
       );
       throw new Error(
@@ -2154,7 +2154,7 @@ export class TelegramNestService {
     for await (const chunk of iterator as AsyncIterable<Buffer | Uint8Array>) {
       // Stop processing if the user disconnected or skipped forward/backward in the video
       if (controller.signal.aborted) {
-        logger.info({ messageId: message.id }, "Stream aborted by client");
+        logger.info("Stream aborted by client");
         break;
       }
 
@@ -2613,6 +2613,7 @@ export class TelegramNestService {
           state.channels.push({
             id,
             title: entity.title || "Unknown Channel",
+            ...(entity.forum ? { forum: true } : {}),
             username: entity.username || undefined,
             memberCount: entity.participantsCount || undefined,
           });
@@ -2827,6 +2828,7 @@ export class TelegramNestService {
       }
 
       const channelInfo: import("./types").ChannelInfo = {
+        ...(channel instanceof Api.Channel && channel.forum ? { forum: true } : {}),
         id: channelId,
         title,
       };
@@ -2844,7 +2846,7 @@ export class TelegramNestService {
       return channelInfo;
     } catch (error) {
       logger.error(
-        { userToken, channelId, error: (error as Error).message },
+        { errorName: error instanceof Error ? error.name : "Unknown" },
         "Failed to get channel by ID",
       );
       return null;

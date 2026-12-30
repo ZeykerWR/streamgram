@@ -277,6 +277,7 @@ export class UserController {
           title: channel.title,
           username: channel.username,
           memberCount: channel.memberCount,
+          ...(channel.forum ? { forum: true } : {}),
           isSelected: selectedIds.includes(channel.id),
         })),
         hasMore: page.hasMore,

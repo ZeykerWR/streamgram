@@ -33,6 +33,7 @@ export interface TelegramFolder {
 }
 
 export interface ChannelInfo {
+  forum?: boolean;
   id: string;
   title: string;
   username?: string;

@@ -110,6 +110,7 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
   const channels = new Map();
   const selections = {};
   let customSeriesItems = [];
+  const forumIds = new Set();
   let menu = null;
   let activeId = null;
   let results = [];
@@ -351,11 +352,12 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
     }
     const ids = query ? results : new Set([
       ...selections.channels, ...selections["live-channels"],
-      ...selections["series-channels"], ...counts.keys(),
+      ...selections["series-channels"], ...counts.keys(), ...forumIds,
     ]);
     for (const id of ids) {
       const channel = channels.get(id);
       const badges = roles.filter(([key]) => selections[key].has(id));
+      if (forumIds.has(id)) badges.push(["series-channels", "▤", "Temas en series"]);
       const count = counts.get(id);
       if (count) badges.push(["custom", customIcon + " " + count, "Custom series"]);
       if (activeFilter !== "all" && !badges.some(([key]) => key === activeFilter)) continue;
@@ -455,9 +457,81 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
     root.append(meta, scan);
   }
 
+  function bindForum(root, channel) {
+    const panel = $("#forum-options", root);
+    panel.innerHTML = '<label class="check"><input type="checkbox" id="forum-enabled"> Convertir temas en series</label>' +
+      '<label class="field">Nombre de la fila<input maxlength="100" id="forum-name"></label>' +
+      '<button class="ghost" id="forum-preview">Previsualizar temas</button>' +
+      '<p class="hint" role="status" id="forum-progress"></p><div class="sources" id="forum-topics"></div>' +
+      '<button class="primary" id="forum-save">Guardar temas</button> <button class="ghost" id="forum-rescan">Reescanear</button>';
+    const path = "/series-channels/forum/" + encodeURIComponent(channel.id);
+    const enabled = $("#forum-enabled", root);
+    const name = $("#forum-name", root);
+    const progress = $("#forum-progress", root);
+    const topics = $("#forum-topics", root);
+    const save = $("#forum-save", root);
+    const preview = $("#forum-preview", root);
+    const rescan = $("#forum-rescan", root);
+    const choices = new Map();
+    let poll, revision = 0;
+    root.addEventListener("close", () => { revision++; clearTimeout(poll); });
+    enabled.disabled = name.disabled = save.disabled = preview.disabled = true;
+    rescan.hidden = true;
+
+    async function refresh(body, initial = false) {
+      clearTimeout(poll);
+      const request = ++revision;
+      const data = await api(path, body ? { token, method: "POST", body } : { token });
+      if (request !== revision || !root.isConnected) return;
+      if (initial) {
+        enabled.checked = data.enabled;
+        name.value = data.name || channel.title;
+        enabled.disabled = name.disabled = preview.disabled = false;
+      }
+      if (body?.action === "save") {
+        if (data.enabled) forumIds.add(channel.id);
+        else forumIds.delete(channel.id);
+        renderChannels();
+        toast("Cambios guardados. Actualiza el addon en Nuvio.");
+      }
+      rescan.hidden = !data.enabled;
+      const scanning = data.phase && data.phase !== "ready";
+      progress.textContent = data.blocked ? "Grupo no disponible para esta cuenta." :
+        data.waiting ? "Pausa solicitada por Telegram. Se reanudará automáticamente." :
+        data.error ? "No se pudo completar el escaneo. Se reintentará automáticamente." :
+        !data.phase ? "Previsualiza los temas antes de guardar." :
+        data.phase === "topics" ? "Buscando temas…" :
+        data.topics.length + " temas · " + (scanning ? "Indexando" : "Listo") +
+          " · " + data.processed + " mensajes revisados en esta pasada";
+      save.disabled = !data.phase || (data.phase === "topics" && !data.enabled);
+      topics.replaceChildren();
+      for (const topic of data.topics) {
+        const label = document.createElement("label");
+        label.className = "check";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = choices.get(topic.id) ?? !topic.excluded;
+        choices.set(topic.id, box.checked);
+        box.onchange = () => choices.set(topic.id, box.checked);
+        label.append(box, document.createTextNode(topic.title + (topic.closed ? " (cerrado)" : "") +
+          (data.enabled ? " · " + topic.count + " vídeos" : "")));
+        topics.append(label);
+      }
+      if (scanning) poll = setTimeout(() => refresh().catch(err => errorMessage(err, root)), 2500);
+    }
+    preview.onclick = () => run(preview, () => refresh({ action: "preview" }), root);
+    rescan.onclick = () => run(rescan, () => refresh({ action: "rescan" }), root);
+    save.onclick = () => run(save, () => refresh({
+      action: "save", enabled: enabled.checked, name: name.value.trim() || channel.title,
+      known: [...choices.keys()], excluded: [...choices.keys()].filter(id => !choices.get(id)),
+    }), root);
+    refresh(undefined, true).catch(err => errorMessage(err, root));
+  }
+
   function openChannel(channel) {
     activeId = channel.id;
     menu = dialog("Channel", `
+      <div id="forum-options"></div>
       <div id="channel-roles" class="sources"></div>
       <p role="status" id="role-status" class="hint"></p>
       <h3 class="section-label">${customIcon} ${t("Custom series")}</h3>
@@ -465,6 +539,14 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
       ${button("Add custom series", "add-custom-series", "ghost")}`);
     $("h2", menu).textContent = channel.title;
     const current = menu;
+    if (channel.forum) bindForum(current, channel);
+    else if (channel.isSelected && channel.lastScannedAt && channel.id.startsWith("-100")) {
+      // The 1.4.1 series index predates the forum flag.
+      api("/series-channels/forum/" + encodeURIComponent(channel.id) + "/available", { token })
+        .then(info => {
+          if (info.forum && menu === current) bindForum(current, channel);
+        }).catch(() => {});
+    }
     current.addEventListener("close", () => {
       if (menu !== current) return;
       menu = null;
@@ -527,6 +609,10 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
     selections["series-channels"] = new Set(saved.seriesIds);
     customSeriesItems = saved.customSeries;
     for (const channel of saved.channels) channels.set(channel.id, channel);
+    for (const channel of saved.forums || []) {
+      forumIds.add(channel.id);
+      channels.set(channel.id, { ...channels.get(channel.id), ...channel });
+    }
     renderChannels();
     search.disabled = false;
   }

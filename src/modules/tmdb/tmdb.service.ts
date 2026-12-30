@@ -187,6 +187,7 @@ export class TmdbService {
     title: string,
     userLanguage?: string,
     userTmdbToken?: string,
+    strict = false,
   ): Promise<string | null> {
     const trimmed = title?.trim();
     if (!trimmed) return null;
@@ -230,6 +231,9 @@ export class TmdbService {
       const exact = withPoster.find(
         (item) => normalize(item.name) === target || normalize(item.original_name) === target,
       );
+      if (strict && (!exact || response.results?.filter(
+        item => normalize(item.name) === target || normalize(item.original_name) === target,
+      ).length !== 1)) return null;
       const chosen = exact ?? withPoster[0];
       return `https://image.tmdb.org/t/p/w500${chosen.poster_path}`;
     } catch {

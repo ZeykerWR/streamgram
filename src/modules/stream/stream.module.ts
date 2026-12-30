@@ -1,3 +1,4 @@
+import { ForumService } from "./forum-service";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { StreamController } from "./stream.controller";
@@ -37,6 +38,7 @@ import { SeriesChannelService } from "./series-channel.service";
     TagInstructionsController,
   ],
   providers: [
+    ForumService,
     StreamHandlerService,
     TagInstructionsService,
     InstanceProfileGuard,

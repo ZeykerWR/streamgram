@@ -436,7 +436,7 @@ export class SeriesChannelService implements OnApplicationShutdown {
               channelId,
             );
             if (info?.title) {
-              map.set(channelId, { title: info.title, username: info.username });
+              map.set(channelId, { title: info.title, username: info.username, ...(info.forum ? { forum: true } : {}) });
             }
           } catch {
             // Fall back to Channel <id>
@@ -478,6 +478,12 @@ export class SeriesChannelService implements OnApplicationShutdown {
           }
         : {}),
     };
+  }
+
+  async isForum(user: InstanceProfile, group: string) {
+    if (!this.isSelected(user.token, group) || !/^-100[1-9]\d+$/.test(group)) return false;
+    const info = await this.telegramService.getChannelById(user.token, user.session_string, group);
+    return !!info?.forum;
   }
 
   /** Opening setup must not enumerate Telegram dialogs. */

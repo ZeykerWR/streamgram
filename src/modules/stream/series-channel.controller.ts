@@ -27,6 +27,17 @@ import {
 } from "../user/dto/custom-series.dto";
 import { SeriesChannelService } from "./series-channel.service";
 
+import { ForumService } from "./forum-service";
+import { IsIn, IsOptional, IsBoolean, IsString, MaxLength, IsArray, IsInt, Min } from "class-validator";
+
+class ForumDto {
+  @IsIn(["preview", "save", "rescan"]) action: "preview" | "save" | "rescan";
+  @IsOptional() @IsBoolean() enabled?: boolean;
+  @IsOptional() @IsString() @MaxLength(100) name?: string;
+  @IsOptional() @IsArray() @IsInt({ each: true }) @Min(1, { each: true }) known?: number[];
+  @IsOptional() @IsArray() @IsInt({ each: true }) @Min(1, { each: true }) excluded?: number[];
+}
+
 const CHANNEL_ID_PATTERN = /^-?[1-9]\d{0,19}$/;
 const CUSTOM_SERIES_ID_PATTERN = /^[A-Za-z0-9_-]{4,48}$/;
 const SERIES_KEY_PATTERN = /^(?:-?[1-9]\d{0,19}|cs_[A-Za-z0-9_-]{4,48})$/;
@@ -56,10 +67,17 @@ export class SeriesChannelController {
     private readonly seriesChannels: SeriesChannelService,
     private readonly instanceConfig: InstanceConfigService,
     private readonly configService: ConfigService,
+    private readonly forums: ForumService,
   ) {}
 
   private base(req: Request): string {
     return resolveBaseUrl(this.instanceConfig, this.configService, req, req.user.token);
+  }
+
+  @Get("catalog/series/forum_:id.json")
+  @Header("Cache-Control", "private, no-store")
+  forumCatalog(@Req() req: Request, @Param("id") id: string) {
+    return this.forums.catalog(req.user, "forum_" + id, this.base(req));
   }
 
   @Get("catalog/series/telegram_series.json")
@@ -85,6 +103,8 @@ export class SeriesChannelController {
   @ApiParam({ name: "seriesId", required: true })
   @ApiResponse({ status: 200 })
   meta(@Req() req: Request, @Param("seriesId") seriesId: string) {
+    if (/^f_[a-f0-9]{24}$/.test(seriesId))
+      return this.forums.meta(req.user, "tg_series_" + seriesId, this.base(req));
     if (!SERIES_KEY_PATTERN.test(seriesId)) return { meta: null };
     return this.seriesChannels.getMeta(req.user, seriesId, this.base(req));
   }
@@ -106,6 +126,8 @@ export class SeriesChannelController {
     const [seriesId, seasonStr, episodeStr] = parts;
     const season = Number(seasonStr);
     const episode = Number(episodeStr);
+    if (/^f_[a-f0-9]{24}$/.test(seriesId) && /^\d+$/.test(seasonStr) && /^[1-9]\d*$/.test(episodeStr))
+      return this.forums.streams(req.user, "tg_series_" + seriesId, season, episode, this.base(req));
     if (
       !SERIES_KEY_PATTERN.test(seriesId) ||
       !Number.isInteger(season) ||
@@ -133,16 +155,34 @@ export class SeriesChannelManagementController {
     private readonly seriesChannels: SeriesChannelService,
     private readonly instanceConfig: InstanceConfigService,
     private readonly configService: ConfigService,
+    private readonly forums: ForumService,
   ) {}
 
   private base(req: Request): string {
     return resolveBaseUrl(this.instanceConfig, this.configService, req);
   }
 
+  @Get("forum/:group/available")
+  async available(@Req() req: Request, @Param("group") group: string) {
+    return { forum: await this.seriesChannels.isForum(req.user, group) };
+  }
+
+  @Get("forum/:group")
+  forumStatus(@Req() req: Request, @Param("group") group: string) {
+    return this.forums.status(req.user, group);
+  }
+
+  @Post("forum/:group")
+  @HttpCode(200)
+  forumSave(@Req() req: Request, @Param("group") group: string, @Body() input: ForumDto) {
+    return this.forums.configure(req.user, group, input);
+  }
+
   @Get("selected")
   @ApiOperation({ summary: "List saved catalog channels and series without browsing dialogs" })
-  getSelectedCatalogs(@Req() req: Request) {
-    return this.seriesChannels.getSelectedCatalogs(req.user);
+  async getSelectedCatalogs(@Req() req: Request) {
+    const saved = await this.seriesChannels.getSelectedCatalogs(req.user);
+    return { ...saved, forums: this.forums.selected(req.user) };
   }
 
   @Get()
