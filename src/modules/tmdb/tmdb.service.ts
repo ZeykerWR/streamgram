@@ -227,18 +227,43 @@ export class TmdbService {
           .toLowerCase()
           .replace(/\s+/g, " ")
           .trim();
-      const target = normalize(cleanedQuery);
+      const compare = (text?: string) => strict
+        ? normalize(text).normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "")
+        : normalize(text);
+      const target = compare(cleanedQuery);
+      if (!target) return null;
       const exact = withPoster.find(
-        (item) => normalize(item.name) === target || normalize(item.original_name) === target,
+        (item) => compare(item.name) === target || compare(item.original_name) === target,
       );
       if (strict && (!exact || response.results?.filter(
-        item => normalize(item.name) === target || normalize(item.original_name) === target,
+        item => compare(item.name) === target || compare(item.original_name) === target,
       ).length !== 1)) return null;
       const chosen = exact ?? withPoster[0];
       return `https://image.tmdb.org/t/p/w500${chosen.poster_path}`;
     } catch {
       return null;
     }
+  }
+
+  /** Poster-only lookup. A chosen TV record cannot supply episode metadata. */
+  async findForumPoster(title: string, language?: string, customToken?: string, series?: number) {
+    if (series !== undefined) {
+      const token = customToken || this.bearerToken;
+      if (!token || !this.baseUrl || !Number.isSafeInteger(series) || series < 1) return null;
+      const result = await this.get<{ id: number; poster_path?: string }>(
+        this.baseUrl + "/tv/" + series, { language: language || this.preferredLanguage }, token, 5000,
+      );
+      return result.id === series && result.poster_path && /^\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(result.poster_path)
+        ? "https://image.tmdb.org/t/p/w500" + result.poster_path : null;
+    }
+    const query = title.trim()
+      .replace(/\s*\((?:drop(?:eado)?|dropped)\)$/i, "")
+      .replace(/\s+[-–—]?\s*(?:s|t)\s*\d{1,2}$/i, "")
+      .replace(/^[【[](.+)[】\]]$/u, "$1").trim();
+    if (!query) return null;
+    const match = await this.findSeriesPoster(query, language, customToken, true);
+    if (match || (language || this.preferredLanguage) === "en") return match;
+    return this.findSeriesPoster(query, "en", customToken, true);
   }
 
   private extractYear(date?: string): number | null {

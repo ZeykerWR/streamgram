@@ -473,6 +473,7 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
     const preview = $("#forum-preview", root);
     const rescan = $("#forum-rescan", root);
     const choices = new Map();
+    const posters = new Map();
     let poll, revision = 0;
     root.addEventListener("close", () => { revision++; clearTimeout(poll); });
     enabled.disabled = name.disabled = save.disabled = preview.disabled = true;
@@ -515,7 +516,30 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
         box.onchange = () => choices.set(topic.id, box.checked);
         label.append(box, document.createTextNode(topic.title + (topic.closed ? " (cerrado)" : "") +
           (data.enabled ? " · " + topic.count + " vídeos" : "")));
-        topics.append(label);
+        const item = document.createElement("div");
+        const art = document.createElement("button");
+        art.type = "button";
+        art.className = "ghost";
+        const updateTitle = () => {
+          const value = posters.get(topic.id) ?? topic.posterSeries;
+          art.textContent = value ? "Portada · TMDB " + value : "Elegir portada";
+        };
+        updateTitle();
+        art.onclick = () => {
+          const current = posters.get(topic.id) ?? topic.posterSeries;
+          const answer = window.prompt("ID de la serie en TMDB para la portada de " + topic.title +
+            ". Déjalo vacío para usar la búsqueda automática. Pulsa Guardar temas para aplicar.", current || "");
+          if (answer === null) return;
+          const id = answer.trim();
+          if (id && (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647)) {
+            toast("El ID de la serie debe ser un número positivo.");
+            return;
+          }
+          posters.set(topic.id, Number(id));
+          updateTitle();
+        };
+        item.append(label, art);
+        topics.append(item);
       }
       if (scanning) poll = setTimeout(() => refresh().catch(err => errorMessage(err, root)), 2500);
     }
@@ -523,6 +547,7 @@ export async function personal(token, { embedded = false, manifestUrl, onDeleted
     rescan.onclick = () => run(rescan, () => refresh({ action: "rescan" }), root);
     save.onclick = () => run(save, () => refresh({
       action: "save", enabled: enabled.checked, name: name.value.trim() || channel.title,
+      ...(posters.size ? { posters: [...posters].map(([topic, series]) => ({ topic, series })) } : {}),
       known: [...choices.keys()], excluded: [...choices.keys()].filter(id => !choices.get(id)),
     }), root);
     refresh(undefined, true).catch(err => errorMessage(err, root));

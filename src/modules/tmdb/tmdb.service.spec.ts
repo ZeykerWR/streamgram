@@ -662,6 +662,21 @@ describe("TmdbService", () => {
       global.fetch = jest.fn();
     });
 
+    it("matches punctuation and season suffixes but rejects ambiguous forum artwork", async () => {
+      const hit = { name: "Fiction: Galaxy!", poster_path: "/galaxy.jpg" };
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true, json: async () => ({ results: [hit] }),
+      }).mockResolvedValueOnce({
+        ok: true, json: async () => ({ results: [hit, { ...hit, poster_path: "/again.jpg" }] }),
+      }).mockResolvedValueOnce({
+        ok: true, json: async () => ({ id: 42, poster_path: "/chosen.jpg" }),
+      });
+      expect(await service.findForumPoster("[Fiction Galaxy] S2", "en")).toContain("/galaxy.jpg");
+      expect(await service.findForumPoster("Fiction Galaxy!", "en")).toBeNull();
+      expect(await service.findForumPoster("Different title", "en", undefined, 42)).toContain("/chosen.jpg");
+      expect((global.fetch as jest.Mock).mock.calls[2][0]).toContain("/tv/42?");
+    });
+
     it("fetches and caches a TMDB series poster, stripping trailing season suffixes", async () => {
       (global.fetch as jest.Mock).mockResolvedValueOnce({
         ok: true,

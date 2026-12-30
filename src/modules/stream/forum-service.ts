@@ -86,12 +86,13 @@ export class ForumService implements OnApplicationShutdown {
     if (!row) return { enabled: false, topics: [] };
     const { name, enabled, phase, processed, waiting, error, blocked } = row;
     return { name, enabled, phase, processed, waiting, error, blocked,
-      topics: blocked ? [] : Object.values(row.topics).map(({ id, title, closed, excluded, count }) =>
-        ({ id, title, closed, excluded, count })),
+      topics: blocked ? [] : Object.values(row.topics).map(({ id, title, closed, excluded, count, posterSeries }) =>
+        ({ id, title, closed, excluded, count, posterSeries })),
     };
   }
 
   configure(user: InstanceProfile, group: string, input: {
+    posters?: { topic: number; series: number }[];
     action: "preview" | "save" | "rescan"; enabled?: boolean; name?: string; excluded?: number[]; known?: number[];
   }) {
     if (!/^-100[1-9]\d{0,15}$/.test(group)) throw new BadRequestException();
@@ -108,6 +109,12 @@ export class ForumService implements OnApplicationShutdown {
       rebuild = row.enabled !== input.enabled;
       row.enabled = input.enabled;
       row.name = input.name?.trim() || row.name;
+      for (const choice of input.posters ?? []) {
+        const topic = row.topics[choice.topic];
+        if (!topic || topic.posterSeries === choice.series) continue;
+        topic.posterSeries = choice.series || undefined;
+        topic.poster = undefined;
+      }
       const excluded = new Set(input.excluded);
       for (const id of input.known ?? []) {
         const topic = row.topics[id];
@@ -118,7 +125,10 @@ export class ForumService implements OnApplicationShutdown {
       }
     }
     if (rebuild) {
-      for (const topic of Object.values(row.topics)) this.index.clear(row, topic);
+      for (const topic of Object.values(row.topics)) {
+        this.index.clear(row, topic);
+        if (!topic.poster) topic.poster = undefined;
+      }
       row.high = row.latest = 0;
     }
     if (rebuild || input.action === "preview") this.restart(row);
@@ -148,8 +158,8 @@ export class ForumService implements OnApplicationShutdown {
       this.fetchingPoster = true;
       try {
         const profile = this.accounts.getProfile(entry.token);
-        const poster = await this.tmdb.findSeriesPoster(
-          topic.title, profile.language, profile.tmdb_token ?? undefined, true,
+        const poster = await this.tmdb.findForumPoster(
+          topic.title, profile.language, profile.tmdb_token ?? undefined, topic.posterSeries,
         ).catch(() => null);
         if (!this.stopped && this.index.groups.get(key(row.owner, row.group)) === row) {
           topic.poster = poster;
@@ -243,6 +253,7 @@ export class ForumService implements OnApplicationShutdown {
       row.topics[topic.id] = {
         id: topic.id, title: topic.title, closed: !!topic.closed,
         excluded: old?.excluded ?? (topic.id === 1 || /^(general|clips|anuncios)$/i.test(topic.title.trim())),
+        posterSeries: old?.posterSeries,
         count: old?.count ?? 0, poster: old?.title === topic.title ? old.poster : undefined,
       };
       row.seen[topic.id] = true;
@@ -336,7 +347,7 @@ export class ForumService implements OnApplicationShutdown {
       if (seen.has(videoId)) return [];
       seen.add(videoId);
       return [{ id: videoId, season, episode, released: new Date(f.date * 1000).toISOString(),
-        title: season ? "T" + season + "E" + episode : "Sin numerar" }];
+        title: season ? "T" + season + "E" + episode : f.special ?? "Sin numerar" }];
     });
     return { meta: { ...this.card(row, topic, base), videos } };
   }

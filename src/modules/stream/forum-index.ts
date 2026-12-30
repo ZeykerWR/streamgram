@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
-import { ForumVideo } from "./forum-parser";
+import { ForumVideo, reconcileSeasons } from "./forum-parser";
 
 export function key(...parts: string[]) {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 24);
@@ -13,6 +13,8 @@ export interface Topic {
   closed: boolean;
   excluded: boolean;
   poster?: string | null;
+  /** Optional, account-local artwork choice. Never used for playback or numbering. */
+  posterSeries?: number;
   count: number;
 }
 
@@ -73,7 +75,9 @@ export class ForumIndex {
   append(row: Forum, topic: Topic, items: ForumVideo[]) {
     const files = new Map(this.files(row, topic.id).map(file => [file.id, file]));
     for (const item of items) files.set(item.id, item);
-    this.write(this.path(row, topic.id), [...files.values()]);
+    const videos = [...files.values()];
+    reconcileSeasons(videos);
+    this.write(this.path(row, topic.id), videos);
     topic.count = files.size;
   }
 

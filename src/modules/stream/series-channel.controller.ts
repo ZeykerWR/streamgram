@@ -28,9 +28,17 @@ import {
 import { SeriesChannelService } from "./series-channel.service";
 
 import { ForumService } from "./forum-service";
-import { IsIn, IsOptional, IsBoolean, IsString, MaxLength, IsArray, IsInt, Min } from "class-validator";
+import { IsIn, IsOptional, IsBoolean, IsString, MaxLength, IsArray, IsInt, Min, Max, ValidateNested } from "class-validator";
+import { Type } from "class-transformer";
+
+class PosterChoiceDto {
+  @IsInt() @Min(1) topic: number;
+  @IsInt() @Min(0) @Max(2147483647) series: number;
+}
 
 class ForumDto {
+  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => PosterChoiceDto)
+  posters?: PosterChoiceDto[];
   @IsIn(["preview", "save", "rescan"]) action: "preview" | "save" | "rescan";
   @IsOptional() @IsBoolean() enabled?: boolean;
   @IsOptional() @IsString() @MaxLength(100) name?: string;

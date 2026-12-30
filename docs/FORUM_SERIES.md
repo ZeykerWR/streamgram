@@ -10,6 +10,14 @@ Esta función opcional parte de StreamGram 1.4.1. Cada cuenta decide qué foros 
 4. Activa **Convertir temas en series**, escribe **iLuTV — Reacciones** en **Nombre de la fila** y pulsa **Guardar temas**. La selección de canal completo y las series por palabras clave se administran por separado.
 5. Puedes cerrar la página. Vuelve a abrir el panel para consultar la fase, los mensajes revisados y los vídeos por tema. La fila puede aparecer parcialmente llena mientras se completa la primera lectura.
 
+## Numeración y portadas
+
+El escaneo reconoce temporadas como **2nd Season** y **2ª temporada**. Interpreta el número final cuando coincide con el título del tema o lo corroboran el pie y el archivo. Si dos marcas de la misma temporada encierran una secuencia continua de episodios, completa la temporada de los intermedios que carecen de marca. Si el archivo contradice el pie del vídeo, solo acepta el número propuesto por el pie cuando está entre dos episodios consecutivos de la misma temporada que lo corroboran. Mantiene un solo vídeo para cada rango de capítulos identificado y lo muestra en especiales. Los episodios cero se etiquetan como tales.
+
+Al actualizar desde la primera versión de esta rama, usa **Reescanear** para volver a interpretar los pies de vídeo y los nombres de archivo antiguos. El índice solo guarda los números y las etiquetas calculadas. Las incorporaciones nuevas se procesan automáticamente.
+
+La portada automática admite variantes de puntuación y sufijos de temporada. Si falla en el idioma de la cuenta, comprueba el título en inglés. Si el título es ambiguo o está abreviado, usa **Elegir portada** junto al tema. Introduce el número de la ficha de serie de TMDB que figura en su URL después de /tv/ y pulsa **Guardar temas**. Para recuperar la búsqueda automática, borra ese número y guarda de nuevo. La elección se conserva por cuenta y tema al reescanear y al cambiar el título. Solo modifica la imagen.
+
 ## Actualización del addon
 
 En Nuvio actualiza el manifiesto del addon personal después de activar, renombrar o desactivar una fila. Si la lista de catálogos sigue en caché, quita el addon anterior y vuelve a instalarlo con la misma URL de manifiesto que figura en la página personal. La URL da acceso a la cuenta. Nunca la compartas ni la incluyas en capturas o incidencias.
@@ -21,7 +29,7 @@ Abre la fila, elige una ficha y comprueba **T2E1** y **T2E2**. Si dos archivos t
 - El servicio consulta los temas en páginas de 50 y el historial común en páginas de 100 mensajes. Solo procesa los documentos de vídeo pertenecientes a temas incluidos. No descarga el contenido durante el escaneo.
 - El trabajo se reparte entre las cuentas, una página por turno. Se conserva el cursor al reiniciar. Telegram puede imponer una espera. La comprobación incremental comienza unos diez minutos después de terminar la pasada anterior.
 - **Reescanear** reconstruye el índice del grupo desde cero. Úsalo para recoger ediciones, numeraciones corregidas o vídeos eliminados. Durante la reconstrucción las fichas se rellenan de nuevo. Incluir un tema antes excluido también requiere releer el historial.
-- Si TMDB está configurado, se consulta el título de cada tema incluido para solicitar su portada. Solo se usa una coincidencia exacta y única. En otro caso se usa la imagen de StreamGram. Los números proceden siempre de Telegram.
+- Si TMDB está configurado, se consulta el título de cada tema incluido para solicitar su portada. La búsqueda automática exige una coincidencia única con el título normalizado. En otro caso se usa la imagen de StreamGram. Los números proceden siempre de Telegram.
 - Protege el directorio privado `data/forums/` igual que `data/config.json`. Contiene ajustes, títulos, referencias de Telegram y números de episodios. El índice no conserva mensajes ni pies de vídeo. Las copias de preferencias antiguas no contienen este directorio. Conserva el volumen completo. Al importar una configuración completa se reinician los índices de foros.
 - La visibilidad se revisa durante la sincronización. La reproducción usa el cliente de la cuenta y los permisos de Telegram. Una ficha en caché puede tardar en desaparecer tras perder el acceso.
 

@@ -557,7 +557,10 @@ test('personal forum preview is opt-in and saves exclusions independently', asyn
   assert.equal(element('#forum-enabled').checked, false);
   assert.equal(writes.length, 0);
   await element('#forum-preview').onclick();
-  const clips = element('#forum-topics').children[1].children[0];
+  const clipRow = element('#forum-topics').children[1];
+  const clips = clipRow.children[0].children[0];
+  context.window = { prompt: () => '42' };
+  clipRow.children[1].onclick();
   assert.equal(clips.checked, false);
   clips.checked = true;
   clips.onchange();
@@ -565,6 +568,8 @@ test('personal forum preview is opt-in and saves exclusions independently', asyn
   element('#forum-enabled').checked = true;
   await element('#forum-save').onclick();
   assert.equal(writes[1].name, 'Test row');
+  assert.equal(writes[1].posters[0].topic, 2);
+  assert.equal(writes[1].posters[0].series, 42);
   assert.deepEqual(Array.from(writes[1].excluded), [1]);
   assert.equal(writes[1].enabled, true);
 });
