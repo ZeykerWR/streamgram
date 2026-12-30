@@ -175,6 +175,13 @@ describe("personal forum series", () => {
     const controller = new SeriesChannelController(null!, accounts as any, config, service);
     const cards = controller.forumCatalog(req, row.id.slice("forum_".length)).metas;
     expect(cards).toHaveLength(2);
+    expect(row).toMatchObject({ extra: [{ name: "search", isRequired: false }] });
+    const suffix = row.id.slice("forum_".length);
+    expect(controller.forumCatalog(req, suffix, "CYBERPÚNK edge").metas).toEqual(cards);
+    for (const query of ["Clips", "Other title", "   "]) {
+      expect(controller.forumCatalog(req, suffix, query).metas).toEqual([]);
+    }
+    expect(service.catalog(other, row.id, "", "Cyberpunk").metas).toEqual([]);
     expect(cards[0].id).not.toBe(cards[1].id);
     const id = cards[0].id.slice("tg_series_".length);
     const { meta } = await controller.meta(req, id) as any;

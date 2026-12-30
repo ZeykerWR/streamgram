@@ -10,6 +10,10 @@ Esta función opcional parte de StreamGram 1.4.1. Cada cuenta decide qué foros 
 4. Activa **Convertir temas en series**, escribe **iLuTV — Reacciones** en **Nombre de la fila** y pulsa **Guardar temas**. La selección de canal completo y las series por palabras clave se administran por separado.
 5. Puedes cerrar la página. Vuelve a abrir el panel para consultar la fase, los mensajes revisados y los vídeos por tema. La fila puede aparecer parcialmente llena mientras se completa la primera lectura.
 
+## Buscar en Nuvio
+
+Actualiza el complemento para que Nuvio lea el nuevo manifiesto. En **Buscar**, escribe parte del título, por ejemplo **Cyberpunk**, y abre el resultado bajo el nombre de tu fila de reacciones. La búsqueda de esta fila consulta solo los títulos de temas incluidos en tu índice. Ignora mayúsculas, tildes y signos de puntuación. No requiere reescanear.
+
 ## Numeración y portadas
 
 El escaneo reconoce temporadas como **2nd Season** y **2ª temporada**. Interpreta el número final cuando coincide con el título del tema o lo corroboran el pie y el archivo. Si dos marcas de la misma temporada encierran una secuencia continua de episodios, completa la temporada de los intermedios que carecen de marca. Si el archivo contradice el pie del vídeo, solo acepta el número propuesto por el pie cuando está entre dos episodios consecutivos de la misma temporada que lo corroboran. Mantiene un solo vídeo para cada rango de capítulos identificado y lo muestra en especiales. Los episodios cero se etiquetan como tales.

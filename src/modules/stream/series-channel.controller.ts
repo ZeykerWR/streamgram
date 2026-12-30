@@ -82,10 +82,10 @@ export class SeriesChannelController {
     return resolveBaseUrl(this.instanceConfig, this.configService, req, req.user.token);
   }
 
-  @Get("catalog/series/forum_:id.json")
+  @Get(["catalog/series/forum_:id.json", "catalog/series/forum_:id/search=:search.json"])
   @Header("Cache-Control", "private, no-store")
-  forumCatalog(@Req() req: Request, @Param("id") id: string) {
-    return this.forums.catalog(req.user, "forum_" + id, this.base(req));
+  forumCatalog(@Req() req: Request, @Param("id") id: string, @Param("search") search?: string) {
+    return this.forums.catalog(req.user, "forum_" + id, this.base(req), search);
   }
 
   @Get("catalog/series/telegram_series.json")

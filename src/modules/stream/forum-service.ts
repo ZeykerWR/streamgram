@@ -11,6 +11,8 @@ import { formatStreamForStremio } from "../../utils/stremio";
 import { Forum, ForumIndex, key, Topic } from "./forum-index";
 import { ForumVideo, topicOf, videoOf } from "./forum-parser";
 
+const searchKey = (text: string) => text.normalize("NFD").toLowerCase()
+  .replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, "");
 const refresh = 10 * 60_000;
 const ownerOf = (entry: UserEntry) => key(entry.token, entry.telegramId || entry.sessionString);
 const catalogId = (row: Forum) => "forum_" + key(row.owner, row.group);
@@ -78,6 +80,7 @@ export class ForumService implements OnApplicationShutdown {
   catalogs(user: InstanceProfile) {
     return this.rows(user).filter(r => !r.blocked).map(r => ({
       type: "series", name: r.name, id: catalogId(r),
+      extra: [{ name: "search", isRequired: false }],
     }));
   }
 
@@ -320,9 +323,13 @@ export class ForumService implements OnApplicationShutdown {
     };
   }
 
-  catalog(user: InstanceProfile, id: string, base: string) {
+  catalog(user: InstanceProfile, id: string, base: string, search?: string) {
+    const query = searchKey(search ?? "");
+    if (search !== undefined && !query) return { metas: [] };
     const row = this.rows(user).find(r => !r.blocked && catalogId(r) === id);
-    return { metas: row ? included(row).sort((a,b) => a.title.localeCompare(b.title))
+    return { metas: row ? included(row)
+      .filter(t => !query || searchKey(t.title).includes(query))
+      .sort((a,b) => a.title.localeCompare(b.title))
       .map(t => this.card(row, t, base)) : [] };
   }
 
